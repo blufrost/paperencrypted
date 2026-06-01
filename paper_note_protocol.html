@@ -1,0 +1,181 @@
+
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+h2.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}
+.wrap{padding:1rem 0;font-family:var(--font-sans)}
+.sec{margin-bottom:1.5rem}
+.sec-title{font-size:12px;font-weight:500;color:var(--color-text-secondary);margin-bottom:10px;padding-bottom:6px;border-bottom:.5px solid var(--color-border-tertiary);letter-spacing:.3px}
+.note-preview{background:var(--color-background-primary);border:.5px solid var(--color-border-tertiary);border-radius:var(--border-radius-lg);padding:20px 24px;font-family:var(--font-mono)}
+.note-field{display:flex;align-items:flex-start;gap:12px;margin-bottom:10px;padding-bottom:10px;border-bottom:.5px dashed var(--color-border-tertiary)}
+.note-field:last-child{border-bottom:none;margin-bottom:0;padding-bottom:0}
+.field-tag{font-size:11px;font-weight:500;min-width:44px;padding:2px 7px;border-radius:4px;text-align:center;flex-shrink:0;margin-top:1px}
+.field-val{font-size:13px;color:var(--color-text-primary);letter-spacing:1.5px;line-height:1.7;flex:1}
+.field-hint{font-size:11px;color:var(--color-text-secondary);margin-top:2px}
+.encrypted-zone{background:var(--color-background-secondary);border-radius:var(--border-radius-md);padding:8px 12px;margin-top:4px}
+.enc-label{font-size:10px;color:var(--color-text-tertiary);margin-bottom:3px;letter-spacing:.3px}
+
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.explain-card{background:var(--color-background-primary);border:.5px solid var(--color-border-tertiary);border-radius:var(--border-radius-lg);padding:14px}
+.ex-title{font-size:13px;font-weight:500;color:var(--color-text-primary);margin-bottom:8px;display:flex;align-items:center;gap:7px}
+.ex-icon{width:24px;height:24px;border-radius:var(--border-radius-md);display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.ex-row{display:flex;gap:8px;margin-bottom:6px;align-items:flex-start}
+.ex-dot{width:5px;height:5px;border-radius:50%;margin-top:5px;flex-shrink:0}
+.ex-text{font-size:12px;color:var(--color-text-secondary);line-height:1.6}
+.ex-text strong{font-weight:500;color:var(--color-text-primary)}
+.mono{font-family:var(--font-mono);font-size:12px;background:var(--color-background-secondary);padding:6px 10px;border-radius:var(--border-radius-md);margin:4px 0;line-height:1.9;color:var(--color-text-primary);letter-spacing:1px}
+.attack-row{display:flex;align-items:flex-start;gap:8px;margin-bottom:5px}
+.atk-badge{font-size:10px;padding:1px 7px;border-radius:4px;flex-shrink:0;margin-top:2px}
+.atk-text{font-size:12px;color:var(--color-text-secondary);line-height:1.6}
+.atk-text strong{color:var(--color-text-primary);font-weight:500}
+
+.full-example{background:var(--color-background-primary);border:.5px solid var(--color-border-tertiary);border-radius:var(--border-radius-lg);padding:16px}
+.paper{background:#fffef5;border:1px solid #d4c89a;border-radius:8px;padding:16px 20px;font-family:Georgia,serif;position:relative}
+.paper-line{font-size:13px;line-height:2.2;color:#2c2a1e;border-bottom:.5px solid #e8e0c4;padding:0 2px}
+.paper-line:last-child{border-bottom:none}
+.paper-label{font-size:10px;color:#9a8e6a;min-width:28px;display:inline-block;margin-right:4px}
+.paper-val{font-family:monospace;letter-spacing:1px}
+.paper-enc{color:#1a5c3a;font-weight:500}
+.paper-plain{color:#2c2a1e}
+</style>
+
+<div class="wrap">
+<h2 class="sr-only">传纸条安全协议：时间戳、ID、唯一标识符的设计与防攻击方案</h2>
+
+<div class="sec">
+<div class="sec-title">纸条协议格式（每张纸条必须包含的字段）</div>
+<div class="note-preview">
+  <div class="note-field">
+    <span class="field-tag" style="background:#FAEEDA;color:#633806">TS</span>
+    <div>
+      <div class="field-val">2506011435</div>
+      <div class="field-hint">时间戳 · 年月日时分 · 25年06月01日14时35分</div>
+    </div>
+  </div>
+  <div class="note-field">
+    <span class="field-tag" style="background:#EEEDFE;color:#3C3489">FROM</span>
+    <div>
+      <div class="field-val">K7</div>
+      <div class="field-hint">发件人唯一ID · 提前约定的2位代号，K=姓名首字母，7=座位号</div>
+    </div>
+  </div>
+  <div class="note-field">
+    <span class="field-tag" style="background:#EEEDFE;color:#3C3489">TO</span>
+    <div>
+      <div class="field-val">T3</div>
+      <div class="field-hint">收件人唯一ID · 同上规则</div>
+    </div>
+  </div>
+  <div class="note-field">
+    <span class="field-tag" style="background:#E1F5EE;color:#085041">SEQ</span>
+    <div>
+      <div class="field-val">042</div>
+      <div class="field-hint">序列号 · 每发一张+1，从001开始，防重放</div>
+    </div>
+  </div>
+  <div class="note-field">
+    <span class="field-tag" style="background:#FCEBEB;color:#791F1F">MSG</span>
+    <div>
+      <div class="encrypted-zone">
+        <div class="enc-label">加密内容（维吉尼亚密文）</div>
+        <div class="field-val" style="color:#1a5c3a">EXEK ST GHBM FW</div>
+      </div>
+      <div class="field-hint">正文密文 · 用Vigenère加密，密钥=提前约定</div>
+    </div>
+  </div>
+  <div class="note-field">
+    <span class="field-tag" style="background:#E6F1FB;color:#0C447C">MAC</span>
+    <div>
+      <div class="field-val">K9X</div>
+      <div class="field-hint">消息认证码 · 3位校验，防篡改（计算方法见下）</div>
+    </div>
+  </div>
+</div>
+</div>
+
+<div class="sec">
+<div class="sec-title">每个字段防御什么攻击</div>
+<div class="grid2">
+
+  <div class="explain-card">
+    <div class="ex-title">
+      <div class="ex-icon" style="background:#FAEEDA;color:#633806"><i class="ti ti-clock" aria-hidden="true" style="font-size:13px"></i></div>
+      TS · 时间戳
+    </div>
+    <div class="attack-row">
+      <span class="atk-badge" style="background:#FCEBEB;color:#791F1F">防重放</span>
+      <span class="atk-text">收到时间戳超过<strong>10分钟前</strong>的纸条，直接忽略不回复</span>
+    </div>
+    <div class="attack-row">
+      <span class="atk-badge" style="background:#FCEBEB;color:#791F1F">防延迟</span>
+      <span class="atk-text">有人截住纸条，课后再放出来——时间戳暴露了</span>
+    </div>
+    <div class="mono">格式：YYMMDDHHMM<br>2506011435 = 25年6月1日14:35</div>
+  </div>
+
+  <div class="explain-card">
+    <div class="ex-title">
+      <div class="ex-icon" style="background:#EEEDFE;color:#534AB7"><i class="ti ti-id" aria-hidden="true" style="font-size:13px"></i></div>
+      FROM/TO · 用户ID
+    </div>
+    <div class="attack-row">
+      <span class="atk-badge" style="background:#FCEBEB;color:#791F1F">防伪造</span>
+      <span class="atk-text">不信任者假冒身份发假纸条——ID+MAC组合让伪造失败</span>
+    </div>
+    <div class="attack-row">
+      <span class="atk-badge" style="background:#FCEBEB;color:#791F1F">防混淆</span>
+      <span class="atk-text">多人通信时明确谁发给谁，防止消息被转发给错误的人</span>
+    </div>
+    <div class="mono">规则：姓名首字母 + 座位号<br>Karl座位7 → K7<br>Tom座位3 → T3</div>
+  </div>
+
+  <div class="explain-card">
+    <div class="ex-title">
+      <div class="ex-icon" style="background:#E1F5EE;color:#085041"><i class="ti ti-list-numbers" aria-hidden="true" style="font-size:13px"></i></div>
+      SEQ · 序列号
+    </div>
+    <div class="attack-row">
+      <span class="atk-badge" style="background:#FCEBEB;color:#791F1F">防重放</span>
+      <span class="atk-text">序列号必须<strong>严格递增</strong>，收到042之后再收到041直接扔掉</span>
+    </div>
+    <div class="attack-row">
+      <span class="atk-badge" style="background:#FCEBEB;color:#791F1F">防丢失</span>
+      <span class="atk-text">发现序列号跳了（042→045），说明中间有纸条被截走了</span>
+    </div>
+    <div class="mono">K7→T3从001开始<br>T3→K7另一个序列从001<br>每对通信独立计数</div>
+  </div>
+
+  <div class="explain-card">
+    <div class="ex-title">
+      <div class="ex-icon" style="background:#E6F1FB;color:#0C447C"><i class="ti ti-shield-check" aria-hidden="true" style="font-size:13px"></i></div>
+      MAC · 手算认证码
+    </div>
+    <div class="attack-row">
+      <span class="atk-badge" style="background:#FCEBEB;color:#791F1F">防篡改</span>
+      <span class="atk-text">内鬼修改内容后，MAC对不上，收件人知道被动过手脚</span>
+    </div>
+    <div class="ex-row">
+      <div class="ex-dot" style="background:#378ADD"></div>
+      <div class="ex-text"><strong>手算方法：</strong>把 TS末2位 + SEQ + MSG首字母的数字 加在一起，除以26取余，转回字母，取3位</div>
+    </div>
+    <div class="mono">35 + 42 + 4(E) = 81<br>81 mod 26 = 3 → D<br>再取SEQ mod 26 = K…</div>
+  </div>
+
+</div>
+</div>
+
+<div class="sec">
+<div class="sec-title">真实纸条长什么样</div>
+<div class="full-example">
+  <div class="paper">
+    <div class="paper-line"><span class="paper-label">TS:</span><span class="paper-val paper-plain">2506011435</span></div>
+    <div class="paper-line"><span class="paper-label">F:</span><span class="paper-val paper-plain">K7</span> &nbsp;<span class="paper-label">T:</span><span class="paper-val paper-plain">T3</span> &nbsp;<span class="paper-label">S:</span><span class="paper-val paper-plain">042</span></div>
+    <div class="paper-line"><span class="paper-label">M:</span><span class="paper-val paper-enc">EXEK ST GHBM FW JKXA</span></div>
+    <div class="paper-line"><span class="paper-label">V:</span><span class="paper-val paper-plain">K9X</span></div>
+  </div>
+  <div style="margin-top:10px;font-size:12px;color:var(--color-text-secondary);line-height:1.8">
+    整张纸条只有4行，写起来不超过30秒。头部字段明文（TS/FROM/TO/SEQ），只有 M 那行是密文。V 是手算MAC校验码。
+  </div>
+</div>
+</div>
+
+</div>

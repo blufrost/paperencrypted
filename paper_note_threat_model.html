@@ -1,0 +1,199 @@
+
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+h2.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}
+.wrap{padding:1rem 0;font-family:var(--font-sans)}
+.scenario-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px}
+.s-card{background:var(--color-background-primary);border:0.5px solid var(--color-border-tertiary);border-radius:var(--border-radius-lg);overflow:hidden}
+.s-header{padding:12px 16px;border-bottom:0.5px solid var(--color-border-tertiary);display:flex;align-items:flex-start;gap:10px}
+.s-icon{width:34px;height:34px;border-radius:var(--border-radius-md);display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:17px}
+.s-titles{flex:1}
+.s-title{font-size:14px;font-weight:500;color:var(--color-text-primary)}
+.s-en{font-size:11px;color:var(--color-text-secondary);margin-top:2px}
+.s-body{padding:12px 16px;display:flex;flex-direction:column;gap:8px}
+.row{display:flex;gap:8px;align-items:flex-start}
+.row-label{font-size:11px;font-weight:500;min-width:52px;padding-top:1px;flex-shrink:0}
+.row-text{font-size:12px;color:var(--color-text-secondary);line-height:1.6}
+.tag{display:inline-block;font-size:10px;padding:1px 7px;border-radius:4px;margin-right:4px;white-space:nowrap}
+.tag-r{background:#FCEBEB;color:#A32D2D}
+.tag-y{background:#FAEEDA;color:#854F0B}
+.tag-g{background:#EAF3DE;color:#3B6D11}
+.tag-b{background:#E6F1FB;color:#0C447C}
+.divider{height:0.5px;background:var(--color-border-tertiary);margin:4px 0}
+.defend{font-size:12px;color:#0F6E56;line-height:1.6}
+.section-label{font-size:12px;font-weight:500;color:var(--color-text-secondary);margin-bottom:8px;margin-top:4px;padding-bottom:4px;border-bottom:0.5px solid var(--color-border-tertiary)}
+</style>
+
+<div class="wrap">
+<h2 class="sr-only">传纸条威胁模型：信任者与不信任者的各种攻击场景</h2>
+
+<div class="section-label">👤 信任者（知道密钥的人）发起的攻击</div>
+<div class="scenario-grid">
+
+  <div class="s-card">
+    <div class="s-header">
+      <div class="s-icon" style="background:#FCEBEB;color:#A32D2D"><i class="ti ti-user-off" aria-hidden="true"></i></div>
+      <div class="s-titles">
+        <div class="s-title">信任者背叛 / 内鬼</div>
+        <div class="s-en">Insider Threat · 对应网络安全：内部威胁</div>
+      </div>
+    </div>
+    <div class="s-body">
+      <div class="row"><span class="row-label"><span class="tag tag-r">场景</span></span><span class="row-text">朋友拿着密钥，把你们的纸条全交给老师，或者截图发到群里</span></div>
+      <div class="row"><span class="row-label"><span class="tag tag-r">危害</span></span><span class="row-text">密钥泄露，所有历史消息全部暴露，加密完全失效</span></div>
+      <div class="divider"></div>
+      <div class="row"><span class="row-label"><span class="tag tag-g">防御</span></span><span class="defend">密钥定期更换（前向保密）；重要消息用阅后即焚（看完撕掉）；不同话题用不同密钥</span></div>
+    </div>
+  </div>
+
+  <div class="s-card">
+    <div class="s-header">
+      <div class="s-icon" style="background:#FCEBEB;color:#A32D2D"><i class="ti ti-trash" aria-hidden="true"></i></div>
+      <div class="s-titles">
+        <div class="s-title">信任者摧毁消息</div>
+        <div class="s-en">Data Destruction · 对应：破坏性内部攻击</div>
+      </div>
+    </div>
+    <div class="s-body">
+      <div class="row"><span class="row-label"><span class="tag tag-r">场景</span></span><span class="row-text">信任者故意把纸条撕掉、弄湿、涂改，让你收不到消息</span></div>
+      <div class="row"><span class="row-label"><span class="tag tag-r">危害</span></span><span class="row-text">消息丢失，DoS（拒绝服务）；若涂改后转发则是完整性破坏</span></div>
+      <div class="divider"></div>
+      <div class="row"><span class="row-label"><span class="tag tag-g">防御</span></span><span class="defend">加入消息编号（序列号）；约定确认回执；多路径传递同一消息</span></div>
+    </div>
+  </div>
+
+  <div class="s-card">
+    <div class="s-header">
+      <div class="s-icon" style="background:#FAEEDA;color:#854F0B"><i class="ti ti-arrows-exchange" aria-hidden="true"></i></div>
+      <div class="s-titles">
+        <div class="s-title">信任者篡改内容</div>
+        <div class="s-en">Integrity Attack · 对应：中间人篡改</div>
+      </div>
+    </div>
+    <div class="s-body">
+      <div class="row"><span class="row-label"><span class="tag tag-y">场景</span></span><span class="row-text">传话的中间人是信任者，他偷偷修改纸条内容再转发，你收到的是假消息</span></div>
+      <div class="row"><span class="row-label"><span class="tag tag-r">危害</span></span><span class="row-text">你以为消息来自朋友，但内容已被篡改，决策完全错误</span></div>
+      <div class="divider"></div>
+      <div class="row"><span class="row-label"><span class="tag tag-g">防御</span></span><span class="defend">消息认证码（MAC）：在消息末尾附上密钥+内容的特征值，篡改后特征值对不上</span></div>
+    </div>
+  </div>
+
+  <div class="s-card">
+    <div class="s-header">
+      <div class="s-icon" style="background:#FAEEDA;color:#854F0B"><i class="ti ti-clock-play" aria-hidden="true"></i></div>
+      <div class="s-titles">
+        <div class="s-title">信任者重放旧消息</div>
+        <div class="s-en">Replay Attack · 对应：重放攻击</div>
+      </div>
+    </div>
+    <div class="s-body">
+      <div class="row"><span class="row-label"><span class="tag tag-y">场景</span></span><span class="row-text">他把上周你发的"明天不来了"这张纸条，今天又悄悄塞给你朋友</span></div>
+      <div class="row"><span class="row-label"><span class="tag tag-r">危害</span></span><span class="row-text">朋友以为你今天发的，做出错误判断</span></div>
+      <div class="divider"></div>
+      <div class="row"><span class="row-label"><span class="tag tag-g">防御</span></span><span class="defend">每张纸条写上日期+序号；约定"序号必须递增"，收到旧序号直接忽略</span></div>
+    </div>
+  </div>
+
+</div>
+
+<div class="section-label" style="margin-top:16px">🚫 不信任者（不知道密钥）发起的攻击</div>
+<div class="scenario-grid">
+
+  <div class="s-card">
+    <div class="s-header">
+      <div class="s-icon" style="background:#FCEBEB;color:#A32D2D"><i class="ti ti-eye" aria-hidden="true"></i></div>
+      <div class="s-titles">
+        <div class="s-title">截获后窃听 / 频率分析</div>
+        <div class="s-en">Eavesdropping + Cryptanalysis · 被动攻击</div>
+      </div>
+    </div>
+    <div class="s-body">
+      <div class="row"><span class="row-label"><span class="tag tag-r">场景</span></span><span class="row-text">老师截获纸条，看不懂密文，但统计哪些字母出现多，推断加密规律</span></div>
+      <div class="row"><span class="row-label"><span class="tag tag-r">危害</span></span><span class="row-text">凯撒密码/简单替换密码完全无法抵抗频率分析</span></div>
+      <div class="divider"></div>
+      <div class="row"><span class="row-label"><span class="tag tag-g">防御</span></span><span class="defend">用多字母替换（Vigenère）或一次性密码本；让字母分布均匀，消除频率特征</span></div>
+    </div>
+  </div>
+
+  <div class="s-card">
+    <div class="s-header">
+      <div class="s-icon" style="background:#FAEEDA;color:#854F0B"><i class="ti ti-user-check" aria-hidden="true"></i></div>
+      <div class="s-titles">
+        <div class="s-title">不信任者请求成为信任者</div>
+        <div class="s-en">Social Engineering · 社会工程</div>
+      </div>
+    </div>
+    <div class="s-body">
+      <div class="row"><span class="row-label"><span class="tag tag-y">场景</span></span><span class="row-text">陌生同学假装很友好，让你教他密码规则，或者骗你说"你朋友让我来拿密钥"</span></div>
+      <div class="row"><span class="row-label"><span class="tag tag-r">危害</span></span><span class="row-text">不攻击密码本身，直接骗到密钥，加密完全失效</span></div>
+      <div class="divider"></div>
+      <div class="row"><span class="row-label"><span class="tag tag-g">防御</span></span><span class="defend">带外验证：必须当面亲口确认身份，不接受第三方传话的密钥请求</span></div>
+    </div>
+  </div>
+
+  <div class="s-card">
+    <div class="s-header">
+      <div class="s-icon" style="background:#FAEEDA;color:#854F0B"><i class="ti ti-user-question" aria-hidden="true"></i></div>
+      <div class="s-titles">
+        <div class="s-title">假冒发件人身份</div>
+        <div class="s-en">Spoofing · 身份欺骗</div>
+      </div>
+    </div>
+    <div class="s-body">
+      <div class="row"><span class="row-label"><span class="tag tag-y">场景</span></span><span class="row-text">不信任者模仿朋友笔迹写一张假纸条，或者找人传"朋友说让你去某地"</span></div>
+      <div class="row"><span class="row-label"><span class="tag tag-r">危害</span></span><span class="row-text">无法确认发件人真实身份，被引导做错误的事</span></div>
+      <div class="divider"></div>
+      <div class="row"><span class="row-label"><span class="tag tag-g">防御</span></span><span class="defend">约定私人暗语（只有两人知道的词）附在消息末尾；类似数字签名</span></div>
+    </div>
+  </div>
+
+  <div class="s-card">
+    <div class="s-header">
+      <div class="s-icon" style="background:#EAF3DE;color:#3B6D11"><i class="ti ti-lock-search" aria-hidden="true"></i></div>
+      <div class="s-titles">
+        <div class="s-title">暴力破解密钥</div>
+        <div class="s-en">Brute Force · 密码攻击</div>
+      </div>
+    </div>
+    <div class="s-body">
+      <div class="row"><span class="row-label"><span class="tag tag-b">场景</span></span><span class="row-text">截获多张纸条，系统性尝试所有可能的规则，直到能读通为止</span></div>
+      <div class="row"><span class="row-label"><span class="tag tag-y">危害</span></span><span class="row-text">密钥空间小（如凯撒只有26种）时几分钟内必然成功</span></div>
+      <div class="divider"></div>
+      <div class="row"><span class="row-label"><span class="tag tag-g">防御</span></span><span class="defend">增大密钥空间（更长密钥词）；一次性密码本理论上无法暴力破解</span></div>
+    </div>
+  </div>
+
+  <div class="s-card">
+    <div class="s-header">
+      <div class="s-icon" style="background:#FCEBEB;color:#A32D2D"><i class="ti ti-arrows-left-right" aria-hidden="true"></i></div>
+      <div class="s-titles">
+        <div class="s-title">物理中间人（截纸条）</div>
+        <div class="s-en">Physical MITM · 传输劫持</div>
+      </div>
+    </div>
+    <div class="s-body">
+      <div class="row"><span class="row-label"><span class="tag tag-r">场景</span></span><span class="row-text">传话的同学不是信任者，他把纸条截下来，自己写一张假的继续传，你们都不知道</span></div>
+      <div class="row"><span class="row-label"><span class="tag tag-r">危害</span></span><span class="row-text">完全控制通信内容，经典中间人攻击</span></div>
+      <div class="divider"></div>
+      <div class="row"><span class="row-label"><span class="tag tag-g">防御</span></span><span class="defend">只通过可信路径传递；消息认证码让篡改无法伪造</span></div>
+    </div>
+  </div>
+
+  <div class="s-card">
+    <div class="s-header">
+      <div class="s-icon" style="background:#EAF3DE;color:#3B6D11"><i class="ti ti-eye-off" aria-hidden="true"></i></div>
+      <div class="s-titles">
+        <div class="s-title">流量分析（不读内容）</div>
+        <div class="s-en">Traffic Analysis · 元数据攻击</div>
+      </div>
+    </div>
+    <div class="s-body">
+      <div class="row"><span class="row-label"><span class="tag tag-b">场景</span></span><span class="row-text">老师不看纸条内容，只观察"谁在给谁传，传多频繁"，推断你们在商量什么</span></div>
+      <div class="row"><span class="row-label"><span class="tag tag-y">危害</span></span><span class="row-text">即使内容完全加密，元数据本身就泄露信息</span></div>
+      <div class="divider"></div>
+      <div class="row"><span class="row-label"><span class="tag tag-g">防御</span></span><span class="defend">用无关第三人中转；随机发空白纸条制造噪音（流量混淆）</span></div>
+    </div>
+  </div>
+
+</div>
+</div>

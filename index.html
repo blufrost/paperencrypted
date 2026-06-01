@@ -1,0 +1,883 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>纸条密码协议 · Paper Cipher</title>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Noto+Sans+SC:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #0a0c0f;
+  --surface: #111418;
+  --border: #1e2530;
+  --border2: #2a3545;
+  --green: #00e676;
+  --green-dim: #00c853;
+  --green-muted: rgba(0,230,118,0.08);
+  --amber: #ffb300;
+  --amber-muted: rgba(255,179,0,0.08);
+  --red: #ff4444;
+  --red-muted: rgba(255,68,68,0.08);
+  --blue: #40c4ff;
+  --blue-muted: rgba(64,196,255,0.08);
+  --text: #e0e8f0;
+  --text2: #8a9ab0;
+  --text3: #4a5a70;
+  --mono: 'Share Tech Mono', monospace;
+  --sans: 'Noto Sans SC', sans-serif;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+html { scroll-behavior: smooth; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--sans);
+  font-weight: 300;
+  line-height: 1.7;
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* scanline overlay */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background: repeating-linear-gradient(
+    0deg,
+    transparent,
+    transparent 2px,
+    rgba(0,0,0,0.03) 2px,
+    rgba(0,0,0,0.03) 4px
+  );
+  pointer-events: none;
+  z-index: 100;
+}
+
+/* ── NAV ── */
+nav {
+  position: fixed;
+  top: 0; left: 0; right: 0;
+  z-index: 50;
+  background: rgba(10,12,15,0.92);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--border);
+  padding: 0 2rem;
+  height: 52px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.nav-logo {
+  font-family: var(--mono);
+  font-size: 13px;
+  color: var(--green);
+  letter-spacing: 2px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.nav-logo .blink {
+  display: inline-block;
+  width: 8px; height: 14px;
+  background: var(--green);
+  animation: blink 1s step-end infinite;
+}
+
+@keyframes blink { 0%,100%{opacity:1} 50%{opacity:0} }
+
+.nav-links {
+  display: flex;
+  gap: 6px;
+  list-style: none;
+}
+
+.nav-links a {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--text2);
+  text-decoration: none;
+  padding: 5px 12px;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  letter-spacing: 1px;
+  transition: all .2s;
+}
+
+.nav-links a:hover {
+  color: var(--green);
+  border-color: var(--border2);
+  background: var(--green-muted);
+}
+
+/* ── HERO ── */
+.hero {
+  min-height: 100vh;
+  padding: 52px 2rem 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+}
+
+.hero-grid-bg {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(var(--border) 1px, transparent 1px),
+    linear-gradient(90deg, var(--border) 1px, transparent 1px);
+  background-size: 48px 48px;
+  opacity: 0.4;
+  mask-image: radial-gradient(ellipse 80% 80% at 50% 50%, black, transparent);
+}
+
+.hero-inner {
+  position: relative;
+  text-align: center;
+  max-width: 680px;
+}
+
+.hero-tag {
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 3px;
+  color: var(--green);
+  margin-bottom: 1.5rem;
+  opacity: 0;
+  animation: fadeUp .6s .2s forwards;
+}
+
+.hero-title {
+  font-family: var(--mono);
+  font-size: clamp(32px, 6vw, 64px);
+  font-weight: 400;
+  line-height: 1.15;
+  letter-spacing: -1px;
+  color: var(--text);
+  margin-bottom: 1.5rem;
+  opacity: 0;
+  animation: fadeUp .6s .4s forwards;
+}
+
+.hero-title .accent { color: var(--green); }
+.hero-title .dim { color: var(--text3); }
+
+.hero-subtitle {
+  font-size: 15px;
+  color: var(--text2);
+  max-width: 480px;
+  margin: 0 auto 2.5rem;
+  opacity: 0;
+  animation: fadeUp .6s .6s forwards;
+}
+
+.hero-btns {
+  display: flex;
+  gap: 12px;
+  justify-content: center;
+  flex-wrap: wrap;
+  opacity: 0;
+  animation: fadeUp .6s .8s forwards;
+}
+
+.btn-primary {
+  font-family: var(--mono);
+  font-size: 12px;
+  letter-spacing: 2px;
+  padding: 12px 28px;
+  background: var(--green);
+  color: #000;
+  border: none;
+  border-radius: 3px;
+  cursor: pointer;
+  text-decoration: none;
+  display: inline-block;
+  transition: all .2s;
+  font-weight: 700;
+}
+
+.btn-primary:hover { background: var(--green-dim); transform: translateY(-1px); }
+
+.btn-secondary {
+  font-family: var(--mono);
+  font-size: 12px;
+  letter-spacing: 2px;
+  padding: 11px 28px;
+  background: transparent;
+  color: var(--text2);
+  border: 1px solid var(--border2);
+  border-radius: 3px;
+  cursor: pointer;
+  text-decoration: none;
+  display: inline-block;
+  transition: all .2s;
+}
+
+.btn-secondary:hover { color: var(--text); border-color: var(--text3); }
+
+/* live demo ticker */
+.hero-demo {
+  margin-top: 3rem;
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--text3);
+  opacity: 0;
+  animation: fadeUp .6s 1s forwards;
+}
+
+.ticker-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  margin-top: 10px;
+  padding: 14px 24px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--surface);
+  max-width: 480px;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.ticker-label { color: var(--text3); font-size: 10px; letter-spacing: 1px; }
+.ticker-plain { color: var(--amber); }
+.ticker-arrow { color: var(--text3); }
+.ticker-cipher { color: var(--green); letter-spacing: 2px; }
+
+@keyframes fadeUp {
+  from { opacity:0; transform:translateY(16px); }
+  to   { opacity:1; transform:translateY(0); }
+}
+
+/* scroll indicator */
+.scroll-hint {
+  position: absolute;
+  bottom: 2rem;
+  left: 50%;
+  transform: translateX(-50%);
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--text3);
+  letter-spacing: 2px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  animation: bounce 2s ease-in-out infinite;
+}
+
+.scroll-hint::after {
+  content: '';
+  width: 1px;
+  height: 32px;
+  background: linear-gradient(var(--green), transparent);
+}
+
+@keyframes bounce { 0%,100%{transform:translateX(-50%) translateY(0)} 50%{transform:translateX(-50%) translateY(6px)} }
+
+/* ── SECTION BASE ── */
+section {
+  padding: 6rem 2rem;
+  max-width: 900px;
+  margin: 0 auto;
+}
+
+.section-tag {
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 3px;
+  color: var(--text3);
+  margin-bottom: .75rem;
+}
+
+.section-title {
+  font-family: var(--mono);
+  font-size: clamp(22px, 3vw, 32px);
+  font-weight: 400;
+  color: var(--text);
+  margin-bottom: 1rem;
+  letter-spacing: -0.5px;
+}
+
+.section-lead {
+  font-size: 14px;
+  color: var(--text2);
+  max-width: 560px;
+  margin-bottom: 2.5rem;
+  line-height: 1.8;
+}
+
+/* ── FILE CARDS ── */
+.files-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 12px;
+}
+
+.file-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 20px;
+  text-decoration: none;
+  display: block;
+  transition: all .25s;
+  position: relative;
+  overflow: hidden;
+}
+
+.file-card::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 2px;
+  opacity: 0;
+  transition: opacity .25s;
+}
+
+.file-card:hover { border-color: var(--border2); transform: translateY(-2px); }
+.file-card:hover::before { opacity: 1; }
+
+.file-card.green::before { background: var(--green); }
+.file-card.amber::before { background: var(--amber); }
+.file-card.red::before   { background: var(--red); }
+.file-card.blue::before  { background: var(--blue); }
+
+.file-card:hover.green { background: color-mix(in srgb, var(--surface), var(--green) 4%); }
+.file-card:hover.amber { background: color-mix(in srgb, var(--surface), var(--amber) 4%); }
+.file-card:hover.red   { background: color-mix(in srgb, var(--surface), var(--red) 4%); }
+.file-card:hover.blue  { background: color-mix(in srgb, var(--surface), var(--blue) 4%); }
+
+.file-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 14px;
+}
+
+.file-icon {
+  width: 36px; height: 36px;
+  border-radius: 6px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 16px;
+}
+
+.file-icon.green { background: var(--green-muted); color: var(--green); }
+.file-icon.amber { background: var(--amber-muted); color: var(--amber); }
+.file-icon.red   { background: var(--red-muted);   color: var(--red); }
+.file-icon.blue  { background: var(--blue-muted);  color: var(--blue); }
+
+.file-size {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--text3);
+  letter-spacing: 1px;
+}
+
+.file-name {
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--green);
+  margin-bottom: 6px;
+  letter-spacing: 1px;
+}
+
+.file-card.amber .file-name { color: var(--amber); }
+.file-card.red   .file-name { color: var(--red); }
+.file-card.blue  .file-name { color: var(--blue); }
+
+.file-title {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text);
+  margin-bottom: 6px;
+}
+
+.file-desc {
+  font-size: 12px;
+  color: var(--text2);
+  line-height: 1.7;
+}
+
+.file-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 12px;
+}
+
+.tag {
+  font-family: var(--mono);
+  font-size: 10px;
+  padding: 2px 8px;
+  border-radius: 2px;
+  letter-spacing: .5px;
+}
+
+.tag.green { background: var(--green-muted); color: var(--green); }
+.tag.amber { background: var(--amber-muted); color: var(--amber); }
+.tag.red   { background: var(--red-muted);   color: var(--red); }
+.tag.blue  { background: var(--blue-muted);  color: var(--blue); }
+
+/* ── PROTOCOL STRIP ── */
+.protocol-strip {
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  padding: 2rem;
+  margin: 0 -2rem;
+  overflow-x: auto;
+}
+
+.protocol-row {
+  font-family: var(--mono);
+  font-size: 12px;
+  display: flex;
+  align-items: center;
+  gap: 0;
+  min-width: 600px;
+  max-width: 760px;
+  margin: 0 auto;
+  border: 1px solid var(--border2);
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.proto-field {
+  padding: 12px 16px;
+  border-right: 1px solid var(--border2);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.proto-field:last-child { border-right: none; flex: 1; }
+
+.proto-key {
+  font-size: 9px;
+  letter-spacing: 2px;
+  color: var(--text3);
+}
+
+.proto-val {
+  font-size: 13px;
+  letter-spacing: 1.5px;
+}
+
+.proto-val.green { color: var(--green); }
+.proto-val.amber { color: var(--amber); }
+.proto-val.blue  { color: var(--blue); }
+.proto-val.red   { color: var(--red); }
+
+/* ── ATTACK MATRIX ── */
+.matrix-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 10px;
+}
+
+.matrix-cell {
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 14px;
+  background: var(--surface);
+}
+
+.matrix-cell-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.matrix-dot {
+  width: 6px; height: 6px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.matrix-atk {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text);
+}
+
+.matrix-defense {
+  font-size: 11px;
+  color: var(--text2);
+  line-height: 1.6;
+}
+
+.matrix-field {
+  font-family: var(--mono);
+  font-size: 10px;
+  margin-top: 6px;
+  padding: 3px 8px;
+  border-radius: 2px;
+  display: inline-block;
+}
+
+/* ── STATS ── */
+.stats-row {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+  margin: 2rem 0;
+}
+
+.stat-box {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 20px 16px;
+  text-align: center;
+}
+
+.stat-num {
+  font-family: var(--mono);
+  font-size: 28px;
+  font-weight: 400;
+  line-height: 1.2;
+  margin-bottom: 4px;
+}
+
+.stat-label {
+  font-size: 11px;
+  color: var(--text3);
+  letter-spacing: 1px;
+}
+
+/* ── FOOTER ── */
+footer {
+  border-top: 1px solid var(--border);
+  padding: 2rem;
+  text-align: center;
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--text3);
+  letter-spacing: 1px;
+}
+
+footer a { color: var(--text3); text-decoration: none; }
+footer a:hover { color: var(--green); }
+
+/* ── RESPONSIVE ── */
+@media (max-width: 600px) {
+  nav { padding: 0 1rem; }
+  .nav-links { display: none; }
+  section { padding: 4rem 1.25rem; }
+  .stats-row { grid-template-columns: repeat(2, 1fr); }
+  .protocol-strip { padding: 1.5rem 1.25rem; margin: 0 -1.25rem; }
+}
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="nav-logo">
+    <span class="blink"></span>
+    PAPER_CIPHER
+  </div>
+  <ul class="nav-links">
+    <li><a href="#files">文件</a></li>
+    <li><a href="#protocol">协议</a></li>
+    <li><a href="#threats">威胁</a></li>
+    <li><a href="paper_note_protocol.html">纸条协议</a></li>
+    <li><a href="manual_cipher_comparison.html">加密对比</a></li>
+    <li><a href="paper_note_threat_model.html">威胁模型</a></li>
+  </ul>
+</nav>
+
+<!-- HERO -->
+<div class="hero">
+  <div class="hero-grid-bg"></div>
+  <div class="hero-inner">
+    <div class="hero-tag">// CLASSIFIED · PAPER CIPHER PROTOCOL v1.0</div>
+    <h1 class="hero-title">
+      传纸条<br>
+      <span class="accent">加密</span><span class="dim">协议</span>
+    </h1>
+    <p class="hero-subtitle">
+      从网络安全视角设计的手写加密系统。<br>
+      大脑 + 笔 + 纸，无需任何电子设备。
+    </p>
+    <div class="hero-btns">
+      <a href="manual_cipher_comparison.html" class="btn-primary">开始加密 →</a>
+      <a href="#files" class="btn-secondary">查看文件</a>
+    </div>
+    <div class="hero-demo">
+      <div style="margin-bottom:6px">// 实时演示 · Vigenère 密码 · 密钥: STAR</div>
+      <div class="ticker-wrap">
+        <span class="ticker-label">明文</span>
+        <span class="ticker-plain" id="plain-text">MEET AT NOON</span>
+        <span class="ticker-arrow">→</span>
+        <span class="ticker-label">密文</span>
+        <span class="ticker-cipher" id="cipher-text">EXEK ST GHBM</span>
+      </div>
+    </div>
+  </div>
+  <div class="scroll-hint">SCROLL</div>
+</div>
+
+<!-- FILES -->
+<section id="files">
+  <div class="section-tag">// 01 · FILES</div>
+  <h2 class="section-title">项目文件</h2>
+  <p class="section-lead">5个文件组成完整系统：从原理学习到实际传纸条，每个文件独立可用。</p>
+
+  <div class="files-grid">
+
+    <a href="paper_note_protocol.html" class="file-card green">
+      <div class="file-header">
+        <div class="file-icon green">📋</div>
+        <span class="file-size">10 KB</span>
+      </div>
+      <div class="file-name">paper_note_protocol.html</div>
+      <div class="file-title">纸条协议设计</div>
+      <div class="file-desc">完整的手写加密协议规范。TS时间戳、FROM/TO用户ID、SEQ序列号、MAC认证码的格式与计算方法。</div>
+      <div class="file-tags">
+        <span class="tag green">时间戳</span>
+        <span class="tag green">序列号</span>
+        <span class="tag green">MAC认证</span>
+      </div>
+    </a>
+
+    <a href="manual_cipher_comparison.html" class="file-card amber">
+      <div class="file-header">
+        <div class="file-icon amber">🔐</div>
+        <span class="file-size">18 KB</span>
+      </div>
+      <div class="file-name">manual_cipher_comparison.html</div>
+      <div class="file-title">加密方案对比</div>
+      <div class="file-desc">凯撒、维吉尼亚、一次性密码本三种方案的速度与安全性对比，含完整手算步骤演示。</div>
+      <div class="file-tags">
+        <span class="tag amber">维吉尼亚</span>
+        <span class="tag amber">手算流程</span>
+        <span class="tag amber">频率分析</span>
+      </div>
+    </a>
+
+    <a href="paper_note_threat_model.html" class="file-card red">
+      <div class="file-header">
+        <div class="file-icon red">⚠️</div>
+        <span class="file-size">13 KB</span>
+      </div>
+      <div class="file-name">paper_note_threat_model.html</div>
+      <div class="file-title">威胁模型分析</div>
+      <div class="file-desc">从网络安全视角分析传纸条的所有攻击场景：内鬼、截获、社会工程、重放攻击及对应防御。</div>
+      <div class="file-tags">
+        <span class="tag red">内鬼威胁</span>
+        <span class="tag red">社会工程</span>
+        <span class="tag red">重放攻击</span>
+      </div>
+    </a>
+
+    <a href="otp_cipher.html" class="file-card blue">
+      <div class="file-header">
+        <div class="file-icon blue">🎲</div>
+        <span class="file-size">新建</span>
+      </div>
+      <div class="file-name">otp_cipher.html</div>
+      <div class="file-title">一次性密码本</div>
+      <div class="file-desc">理论上无法破解的加密方案。数字加法，无需字母表，适合极端安全场景。含手算训练器。</div>
+      <div class="file-tags">
+        <span class="tag blue">OTP</span>
+        <span class="tag blue">理论无敌</span>
+        <span class="tag blue">数字加法</span>
+      </div>
+    </a>
+
+    <a href="#protocol" class="file-card green" style="border-style:dashed;opacity:.6">
+      <div class="file-header">
+        <div class="file-icon green">+</div>
+        <span class="file-size">待建</span>
+      </div>
+      <div class="file-name">index.html</div>
+      <div class="file-title">更多页面</div>
+      <div class="file-desc">keygen.html 密钥交换演示、about.html 团队介绍……持续更新中。</div>
+      <div class="file-tags">
+        <span class="tag green">规划中</span>
+      </div>
+    </a>
+
+  </div>
+</section>
+
+<!-- PROTOCOL -->
+<section id="protocol">
+  <div class="section-tag">// 02 · PROTOCOL</div>
+  <h2 class="section-title">纸条格式</h2>
+  <p class="section-lead">每张纸条包含6个字段，对应真实网络协议的包头结构。30秒写完，防御4种攻击。</p>
+
+  <div class="protocol-strip">
+    <div class="protocol-row">
+      <div class="proto-field">
+        <span class="proto-key">TS</span>
+        <span class="proto-val amber">2506011435</span>
+      </div>
+      <div class="proto-field">
+        <span class="proto-key">FROM</span>
+        <span class="proto-val blue">K7</span>
+      </div>
+      <div class="proto-field">
+        <span class="proto-key">TO</span>
+        <span class="proto-val blue">T3</span>
+      </div>
+      <div class="proto-field">
+        <span class="proto-key">SEQ</span>
+        <span class="proto-val amber">042</span>
+      </div>
+      <div class="proto-field" style="flex:2">
+        <span class="proto-key">MSG (密文)</span>
+        <span class="proto-val green">EXEK ST GHBM FW JKXA</span>
+      </div>
+      <div class="proto-field">
+        <span class="proto-key">MAC</span>
+        <span class="proto-val red">K9X</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="stats-row">
+    <div class="stat-box">
+      <div class="stat-num" style="color:var(--amber)">10 min</div>
+      <div class="stat-label">时间戳有效期</div>
+    </div>
+    <div class="stat-box">
+      <div class="stat-num" style="color:var(--blue)">001→∞</div>
+      <div class="stat-label">序列号递增</div>
+    </div>
+    <div class="stat-box">
+      <div class="stat-num" style="color:var(--green)">26⁴</div>
+      <div class="stat-label">4字密钥空间</div>
+    </div>
+    <div class="stat-box">
+      <div class="stat-num" style="color:var(--red)">3位</div>
+      <div class="stat-label">MAC校验码</div>
+    </div>
+  </div>
+</section>
+
+<!-- THREATS -->
+<section id="threats">
+  <div class="section-tag">// 03 · THREAT MATRIX</div>
+  <h2 class="section-title">防御的攻击</h2>
+  <p class="section-lead">协议字段各自对应一种攻击防御，组合使用形成完整保护。</p>
+
+  <div class="matrix-grid">
+    <div class="matrix-cell">
+      <div class="matrix-cell-head">
+        <div class="matrix-dot" style="background:var(--red)"></div>
+        <span class="matrix-atk">重放攻击</span>
+      </div>
+      <div class="matrix-defense">截获旧纸条重新发送，欺骗接收方</div>
+      <span class="matrix-field" style="background:var(--amber-muted);color:var(--amber)">TS + SEQ</span>
+    </div>
+    <div class="matrix-cell">
+      <div class="matrix-cell-head">
+        <div class="matrix-dot" style="background:var(--red)"></div>
+        <span class="matrix-atk">身份伪造</span>
+      </div>
+      <div class="matrix-defense">不信任者假冒朋友发纸条</div>
+      <span class="matrix-field" style="background:var(--blue-muted);color:var(--blue)">FROM + MAC</span>
+    </div>
+    <div class="matrix-cell">
+      <div class="matrix-cell-head">
+        <div class="matrix-dot" style="background:var(--amber)"></div>
+        <span class="matrix-atk">内容篡改</span>
+      </div>
+      <div class="matrix-defense">中间人修改纸条内容再转发</div>
+      <span class="matrix-field" style="background:var(--red-muted);color:var(--red)">MAC</span>
+    </div>
+    <div class="matrix-cell">
+      <div class="matrix-cell-head">
+        <div class="matrix-dot" style="background:var(--amber)"></div>
+        <span class="matrix-atk">窃听/频率分析</span>
+      </div>
+      <div class="matrix-defense">截获密文，统计字母频率推断明文</div>
+      <span class="matrix-field" style="background:var(--green-muted);color:var(--green)">Vigenère</span>
+    </div>
+    <div class="matrix-cell">
+      <div class="matrix-cell-head">
+        <div class="matrix-dot" style="background:var(--amber)"></div>
+        <span class="matrix-atk">内鬼背叛</span>
+      </div>
+      <div class="matrix-defense">信任者把历史消息全部交出</div>
+      <span class="matrix-field" style="background:var(--amber-muted);color:var(--amber)">定期换密钥</span>
+    </div>
+    <div class="matrix-cell">
+      <div class="matrix-cell-head">
+        <div class="matrix-dot" style="background:var(--text3)"></div>
+        <span class="matrix-atk">流量分析</span>
+      </div>
+      <div class="matrix-defense">不看内容，只观察通信频率推断</div>
+      <span class="matrix-field" style="background:var(--green-muted);color:var(--green)">随机空纸条</span>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div style="margin-bottom:8px">
+    PAPER_CIPHER_PROTOCOL · v1.0 · 
+    <a href="paper_note_protocol.html">协议</a> · 
+    <a href="manual_cipher_comparison.html">加密</a> · 
+    <a href="paper_note_threat_model.html">威胁</a> · 
+    <a href="otp_cipher.html">OTP</a>
+  </div>
+  <div style="color:var(--text3)">// 大脑 + 笔 + 纸 · 无需电子设备 · 学习用途</div>
+</footer>
+
+<script>
+// animated ticker - cycle through example messages
+const examples = [
+  { plain: 'MEET AT NOON',  key: 'STAR', cipher: 'EXEK ST GHBM' },
+  { plain: 'GO TO LIBRARY', key: 'STAR', cipher: 'ZH MH ZIBKCRJ' },
+  { plain: 'LUNCH PLAN',    key: 'STAR', cipher: 'EMTZV HZSA' },
+  { plain: 'AFTER SCHOOL',  key: 'STAR', cipher: 'SMMEL UVZSSP' },
+];
+let idx = 0;
+const plainEl  = document.getElementById('plain-text');
+const cipherEl = document.getElementById('cipher-text');
+
+function nextExample() {
+  idx = (idx + 1) % examples.length;
+  plainEl.style.opacity = '0';
+  cipherEl.style.opacity = '0';
+  setTimeout(() => {
+    plainEl.textContent  = examples[idx].plain;
+    cipherEl.textContent = examples[idx].cipher;
+    plainEl.style.opacity = '1';
+    cipherEl.style.opacity = '1';
+  }, 300);
+}
+
+plainEl.style.transition = 'opacity .3s';
+cipherEl.style.transition = 'opacity .3s';
+setInterval(nextExample, 3000);
+
+// intersection observer for scroll animations
+const observer = new IntersectionObserver((entries) => {
+  entries.forEach(e => {
+    if (e.isIntersecting) {
+      e.target.style.opacity = '1';
+      e.target.style.transform = 'translateY(0)';
+    }
+  });
+}, { threshold: 0.1 });
+
+document.querySelectorAll('.file-card, .matrix-cell, .stat-box').forEach(el => {
+  el.style.opacity = '0';
+  el.style.transform = 'translateY(20px)';
+  el.style.transition = 'opacity .5s, transform .5s';
+  observer.observe(el);
+});
+</script>
+</body>
+</html>

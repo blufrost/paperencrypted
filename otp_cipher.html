@@ -1,0 +1,558 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>一次性密码本 · OTP Cipher</title>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Noto+Sans+SC:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #0a0c0f;
+  --surface: #111418;
+  --surface2: #161b22;
+  --border: #1e2530;
+  --border2: #2a3545;
+  --green: #00e676;
+  --green-dim: #00c853;
+  --green-muted: rgba(0,230,118,0.08);
+  --amber: #ffb300;
+  --amber-muted: rgba(255,179,0,0.08);
+  --red: #ff4444;
+  --red-muted: rgba(255,68,68,0.08);
+  --blue: #40c4ff;
+  --blue-muted: rgba(64,196,255,0.08);
+  --purple: #ce93d8;
+  --purple-muted: rgba(206,147,216,0.08);
+  --text: #e0e8f0;
+  --text2: #8a9ab0;
+  --text3: #4a5a70;
+  --mono: 'Share Tech Mono', monospace;
+  --sans: 'Noto Sans SC', sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font-family:var(--sans);font-weight:300;line-height:1.7;min-height:100vh;overflow-x:hidden}
+body::before{content:'';position:fixed;inset:0;background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,0.03) 2px,rgba(0,0,0,0.03) 4px);pointer-events:none;z-index:100}
+
+nav{position:fixed;top:0;left:0;right:0;z-index:50;background:rgba(10,12,15,0.92);backdrop-filter:blur(12px);border-bottom:1px solid var(--border);padding:0 2rem;height:52px;display:flex;align-items:center;justify-content:space-between}
+.nav-logo{font-family:var(--mono);font-size:13px;color:var(--blue);letter-spacing:2px}
+.nav-back{font-family:var(--mono);font-size:11px;color:var(--text3);text-decoration:none;letter-spacing:1px;border:1px solid var(--border);padding:5px 12px;border-radius:3px;transition:all .2s}
+.nav-back:hover{color:var(--text);border-color:var(--border2)}
+
+.hero{padding:52px 2rem 0;min-height:60vh;display:flex;align-items:center;justify-content:center;position:relative}
+.hero-bg{position:absolute;inset:0;background-image:linear-gradient(var(--border) 1px,transparent 1px),linear-gradient(90deg,var(--border) 1px,transparent 1px);background-size:48px 48px;opacity:.3;mask-image:radial-gradient(ellipse 90% 90% at 50% 50%,black,transparent)}
+.hero-inner{position:relative;max-width:700px;text-align:center}
+.hero-tag{font-family:var(--mono);font-size:10px;letter-spacing:3px;color:var(--blue);margin-bottom:1.2rem;opacity:0;animation:fadeUp .5s .1s forwards}
+.hero-title{font-family:var(--mono);font-size:clamp(28px,5vw,52px);line-height:1.2;color:var(--text);margin-bottom:1rem;opacity:0;animation:fadeUp .5s .3s forwards}
+.hero-title .acc{color:var(--blue)}
+.hero-sub{font-size:14px;color:var(--text2);margin-bottom:2rem;opacity:0;animation:fadeUp .5s .5s forwards}
+.hero-badges{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;opacity:0;animation:fadeUp .5s .7s forwards}
+.hbadge{font-family:var(--mono);font-size:11px;padding:6px 14px;border-radius:3px;letter-spacing:1px}
+.hbadge.blue{background:var(--blue-muted);color:var(--blue);border:1px solid rgba(64,196,255,.2)}
+.hbadge.green{background:var(--green-muted);color:var(--green);border:1px solid rgba(0,230,118,.2)}
+.hbadge.purple{background:var(--purple-muted);color:var(--purple);border:1px solid rgba(206,147,216,.2)}
+
+@keyframes fadeUp{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}
+
+section{padding:5rem 2rem;max-width:860px;margin:0 auto}
+.sec-tag{font-family:var(--mono);font-size:10px;letter-spacing:3px;color:var(--text3);margin-bottom:.6rem}
+.sec-title{font-family:var(--mono);font-size:clamp(18px,3vw,26px);color:var(--text);margin-bottom:.8rem}
+.sec-lead{font-size:13px;color:var(--text2);margin-bottom:2rem;line-height:1.8;max-width:540px}
+
+/* ── CONCEPT ── */
+.concept-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:1.5rem}
+.concept-card{background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:16px}
+.cc-icon{font-size:20px;margin-bottom:8px}
+.cc-title{font-size:13px;font-weight:500;color:var(--text);margin-bottom:4px}
+.cc-text{font-size:12px;color:var(--text2);line-height:1.7}
+.cc-rule{font-family:var(--mono);font-size:12px;margin-top:8px;padding:6px 10px;border-radius:3px;background:var(--surface2);color:var(--blue);letter-spacing:1px}
+
+/* ── LETTER TABLE ── */
+.letter-table{display:grid;grid-template-columns:repeat(13,1fr);gap:3px;margin-bottom:12px}
+.letter-cell{text-align:center;padding:5px 2px;background:var(--surface);border:1px solid var(--border);border-radius:3px}
+.lc-letter{font-family:var(--mono);font-size:12px;color:var(--text);display:block}
+.lc-num{font-family:var(--mono);font-size:10px;color:var(--text3);display:block}
+
+/* ── STEP TRAINER ── */
+.trainer{background:var(--surface);border:1px solid var(--border);border-radius:8px;overflow:hidden}
+.trainer-header{padding:14px 20px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between}
+.trainer-title{font-family:var(--mono);font-size:12px;color:var(--blue);letter-spacing:1px}
+.trainer-mode{display:flex;gap:6px}
+.mode-btn{font-family:var(--mono);font-size:10px;padding:4px 10px;border-radius:3px;border:1px solid var(--border2);background:transparent;color:var(--text3);cursor:pointer;letter-spacing:1px;transition:all .2s}
+.mode-btn.active{background:var(--blue-muted);color:var(--blue);border-color:rgba(64,196,255,.3)}
+.trainer-body{padding:20px}
+
+.input-row{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px}
+.input-group{display:flex;flex-direction:column;gap:6px}
+.input-label{font-family:var(--mono);font-size:10px;color:var(--text3);letter-spacing:2px}
+.input-field{background:var(--surface2);border:1px solid var(--border2);border-radius:4px;padding:10px 12px;font-family:var(--mono);font-size:14px;color:var(--text);letter-spacing:2px;outline:none;transition:border-color .2s;width:100%;text-transform:uppercase}
+.input-field:focus{border-color:var(--blue)}
+.input-field.key{color:var(--amber)}
+.input-field.key:focus{border-color:var(--amber)}
+
+.process-table{margin:16px 0;overflow-x:auto}
+.proc-table{width:100%;min-width:500px;border-collapse:collapse;font-family:var(--mono);font-size:12px}
+.proc-table th{font-size:10px;letter-spacing:2px;color:var(--text3);padding:6px 8px;border-bottom:1px solid var(--border);text-align:left;font-weight:400}
+.proc-table td{padding:8px 8px;border-bottom:1px solid var(--border)}
+.proc-table tr:last-child td{border-bottom:none}
+.cell-plain{color:var(--text);letter-spacing:2px}
+.cell-key{color:var(--amber);letter-spacing:2px}
+.cell-num{color:var(--text2)}
+.cell-sum{color:var(--blue)}
+.cell-mod{color:var(--blue)}
+.cell-result{color:var(--green);font-weight:700;letter-spacing:2px}
+.cell-op{color:var(--text3)}
+
+.result-box{background:var(--surface2);border:1px solid var(--border);border-radius:4px;padding:14px 16px;display:flex;align-items:center;justify-content:space-between;flex-wrap:gap}
+.result-label{font-family:var(--mono);font-size:10px;color:var(--text3);letter-spacing:2px}
+.result-val{font-family:var(--mono);font-size:18px;letter-spacing:4px}
+.result-val.enc{color:var(--green)}
+.result-val.dec{color:var(--amber)}
+.copy-btn{font-family:var(--mono);font-size:10px;padding:5px 12px;border:1px solid var(--border2);border-radius:3px;background:transparent;color:var(--text3);cursor:pointer;letter-spacing:1px;transition:all .2s}
+.copy-btn:hover{color:var(--green);border-color:rgba(0,230,118,.3)}
+
+/* ── MANUAL STEPS ── */
+.steps-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.step-card{background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:16px}
+.step-num{font-family:var(--mono);font-size:10px;color:var(--text3);letter-spacing:2px;margin-bottom:8px}
+.step-title{font-size:13px;font-weight:500;color:var(--text);margin-bottom:6px}
+.step-text{font-size:12px;color:var(--text2);line-height:1.7}
+.step-mono{font-family:var(--mono);font-size:11px;background:var(--surface2);padding:7px 10px;border-radius:3px;margin-top:6px;color:var(--text);letter-spacing:1.5px;line-height:2}
+
+/* ── COMPARISON ── */
+.vs-table{width:100%;border-collapse:collapse;font-size:13px}
+.vs-table th{font-family:var(--mono);font-size:10px;letter-spacing:2px;color:var(--text3);padding:10px 14px;border-bottom:1px solid var(--border);text-align:left;font-weight:400}
+.vs-table td{padding:10px 14px;border-bottom:1px solid var(--border);color:var(--text2)}
+.vs-table tr:last-child td{border-bottom:none}
+.vs-table td:first-child{color:var(--text);font-weight:500}
+.good{color:var(--green)}
+.bad{color:var(--red)}
+.med{color:var(--amber)}
+
+/* ── PAPER EXAMPLE ── */
+.paper-example{background:#0d1108;border:1px solid #1a2a10;border-radius:6px;padding:20px 24px;font-family:var(--mono)}
+.pe-row{font-size:12px;line-height:2.5;border-bottom:1px dashed #1a2a10;display:flex;align-items:center;gap:12px}
+.pe-row:last-child{border-bottom:none}
+.pe-key{font-size:10px;color:#3a5a30;min-width:32px;letter-spacing:1px}
+.pe-val{letter-spacing:2px}
+.pe-plain{color:#a0c080}
+.pe-enc{color:var(--green)}
+.pe-comment{font-size:10px;color:#3a5a30;margin-left:auto}
+
+/* ── KEY AGREEMENT ── */
+.key-steps{display:flex;flex-direction:column;gap:0}
+.ks{display:flex;gap:14px;align-items:flex-start;padding:14px 0;border-bottom:1px solid var(--border)}
+.ks:last-child{border-bottom:none}
+.ks-num{font-family:var(--mono);font-size:11px;color:var(--text3);width:24px;flex-shrink:0;margin-top:2px}
+.ks-body{flex:1}
+.ks-title{font-size:13px;font-weight:500;color:var(--text);margin-bottom:3px}
+.ks-text{font-size:12px;color:var(--text2);line-height:1.6}
+.ks-tag{display:inline-block;font-family:var(--mono);font-size:10px;padding:2px 8px;border-radius:2px;margin-top:4px}
+
+footer{border-top:1px solid var(--border);padding:1.5rem 2rem;text-align:center;font-family:var(--mono);font-size:11px;color:var(--text3);letter-spacing:1px}
+footer a{color:var(--text3);text-decoration:none}
+footer a:hover{color:var(--blue)}
+
+@media(max-width:600px){
+  nav{padding:0 1rem}
+  section{padding:3rem 1.25rem}
+  .concept-grid,.steps-grid,.input-row{grid-template-columns:1fr}
+  .letter-table{grid-template-columns:repeat(7,1fr)}
+}
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="nav-logo">OTP_CIPHER · 一次性密码本</div>
+  <a href="index.html" class="nav-back">← 返回首页</a>
+</nav>
+
+<div class="hero">
+  <div class="hero-bg"></div>
+  <div class="hero-inner">
+    <div class="hero-tag">// ONE-TIME PAD · 理论上无法破解</div>
+    <h1 class="hero-title">一次性<br><span class="acc">密码本</span></h1>
+    <p class="hero-sub">数学上证明的绝对安全加密。只需要加减法，不需要任何工具。<br>密钥用完即废，每次都不同。</p>
+    <div class="hero-badges">
+      <span class="hbadge blue">纯数字加法</span>
+      <span class="hbadge green">理论上无法破解</span>
+      <span class="hbadge purple">香农完美保密</span>
+    </div>
+  </div>
+</div>
+
+<!-- CONCEPT -->
+<section>
+  <div class="sec-tag">// 01 · CONCEPT</div>
+  <h2 class="sec-title">原理：字母变数字，做加法</h2>
+  <p class="sec-lead">OTP 的核心思想极简：把每个字母变成数字，和密钥数字相加，超过26就减26。解密是反过来减。</p>
+
+  <div class="concept-grid">
+    <div class="concept-card">
+      <div class="cc-icon">➕</div>
+      <div class="cc-title">加密 = 字母数字相加</div>
+      <div class="cc-text">明文字母转成数字，加上密钥数字，超过26减26，转回字母。</div>
+      <div class="cc-rule">( 明文 + 密钥 ) mod 26 = 密文</div>
+    </div>
+    <div class="concept-card">
+      <div class="cc-icon">➖</div>
+      <div class="cc-title">解密 = 字母数字相减</div>
+      <div class="cc-text">密文字母转成数字，减去密钥数字，不够就加26，转回字母。</div>
+      <div class="cc-rule">( 密文 - 密钥 + 26 ) mod 26 = 明文</div>
+    </div>
+    <div class="concept-card">
+      <div class="cc-icon">🎲</div>
+      <div class="cc-title">密钥必须完全随机</div>
+      <div class="cc-text">和消息一样长的随机数字序列，提前写好给对方。每次用不同密钥，用完就销毁。</div>
+      <div class="cc-rule">密钥长度 ≥ 消息长度</div>
+    </div>
+    <div class="concept-card">
+      <div class="cc-icon">🔥</div>
+      <div class="cc-title">为什么无法破解？</div>
+      <div class="cc-text">没有密钥，任何密文都可以对应任意明文，没有额外信息，数学上无法区分。</div>
+      <div class="cc-rule">香农 1949年证明</div>
+    </div>
+  </div>
+
+  <!-- letter table -->
+  <div style="margin-top:1.5rem">
+    <div style="font-family:var(--mono);font-size:10px;color:var(--text3);letter-spacing:2px;margin-bottom:8px">// 字母数字对照表（抄在课本夹缝里）</div>
+    <div class="letter-table" id="ltable-top"></div>
+    <div class="letter-table" id="ltable-bot"></div>
+  </div>
+</section>
+
+<!-- TRAINER -->
+<section>
+  <div class="sec-tag">// 02 · TRAINER</div>
+  <h2 class="sec-title">加解密练习器</h2>
+  <p class="sec-lead">输入消息和密钥，看完整的手算过程，每一步都显示出来，练习脑子怎么算。</p>
+
+  <div class="trainer">
+    <div class="trainer-header">
+      <span class="trainer-title">// OTP CALCULATOR</span>
+      <div class="trainer-mode">
+        <button class="mode-btn active" onclick="setMode('enc',this)">加密 ENC</button>
+        <button class="mode-btn" onclick="setMode('dec',this)">解密 DEC</button>
+      </div>
+    </div>
+    <div class="trainer-body">
+      <div class="input-row">
+        <div class="input-group">
+          <label class="input-label" id="msg-label">明文消息</label>
+          <input class="input-field" id="msg-input" placeholder="MEET AT NOON" oninput="calc()" maxlength="20">
+        </div>
+        <div class="input-group">
+          <label class="input-label">密钥（随机字母或数字）</label>
+          <input class="input-field key" id="key-input" placeholder="XKQZWBMNYP" oninput="calc()" maxlength="20">
+        </div>
+      </div>
+
+      <div class="process-table">
+        <table class="proc-table" id="proc-table">
+          <thead>
+            <tr>
+              <th>位置</th>
+              <th id="col-msg">明文</th>
+              <th id="col-msg-num">明文数字</th>
+              <th id="col-op">操作</th>
+              <th>密钥</th>
+              <th>密钥数字</th>
+              <th id="col-sum">相加</th>
+              <th>mod 26</th>
+              <th id="col-result">密文</th>
+            </tr>
+          </thead>
+          <tbody id="proc-body">
+            <tr><td colspan="9" style="color:var(--text3);font-size:11px;padding:16px 8px">// 输入消息和密钥查看计算过程</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="result-box">
+        <div>
+          <div class="result-label" id="result-label">加密结果</div>
+          <div class="result-val enc" id="result-val">—</div>
+        </div>
+        <button class="copy-btn" onclick="copyResult()">复制</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- MANUAL STEPS -->
+<section>
+  <div class="sec-tag">// 03 · MANUAL</div>
+  <h2 class="sec-title">手算完整步骤</h2>
+  <p class="sec-lead">不用任何工具，完全靠脑子和笔在纸条上完成加密。以 "MEET" + 密钥 "XKQZ" 为例。</p>
+
+  <div class="steps-grid">
+    <div class="step-card">
+      <div class="step-num">STEP 01 · 加密</div>
+      <div class="step-title">把每个字母写成数字</div>
+      <div class="step-text">A=0, B=1 … Z=25，背下来或偷看夹缝里的表</div>
+      <div class="step-mono">M=12  E=4  E=4  T=19<br>X=23  K=10 Q=16 Z=25</div>
+    </div>
+    <div class="step-card">
+      <div class="step-num">STEP 02 · 加密</div>
+      <div class="step-title">对应位置相加</div>
+      <div class="step-text">明文数字 + 密钥数字，超过26就减26</div>
+      <div class="step-mono">12+23=35 → 35-26=9  → J<br>4+10=14  → 14      → O<br>4+16=20  → 20      → U<br>19+25=44 → 44-26=18→ S</div>
+    </div>
+    <div class="step-card">
+      <div class="step-num">STEP 03 · 加密</div>
+      <div class="step-title">得到密文</div>
+      <div class="step-text">数字转回字母，写在纸条上传给对方</div>
+      <div class="step-mono">MEET + XKQZ → JOUS<br><br>对方拿到：JOUS</div>
+    </div>
+    <div class="step-card">
+      <div class="step-num">STEP 04 · 解密</div>
+      <div class="step-title">相减还原（密钥相同）</div>
+      <div class="step-text">密文数字 − 密钥数字，不够就先加26</div>
+      <div class="step-mono">J=9  - X=23 = -14+26=12→M<br>O=14 - K=10 = 4       →E<br>U=20 - Q=16 = 4       →E<br>S=18 - Z=25 = -7+26=19→T</div>
+    </div>
+  </div>
+
+  <!-- paper note example -->
+  <div style="margin-top:1.5rem">
+    <div style="font-family:var(--mono);font-size:10px;color:var(--text3);letter-spacing:2px;margin-bottom:8px">// 真实纸条长这样</div>
+    <div class="paper-example">
+      <div class="pe-row">
+        <span class="pe-key">TS:</span>
+        <span class="pe-val pe-plain">2506011435</span>
+        <span class="pe-comment">时间戳，防重放</span>
+      </div>
+      <div class="pe-row">
+        <span class="pe-key">F:</span>
+        <span class="pe-val pe-plain">K7</span>
+        <span style="color:#3a5a30;margin:0 8px">→</span>
+        <span class="pe-key">T:</span>
+        <span class="pe-val pe-plain">T3</span>
+        <span style="color:#3a5a30;margin:0 8px">S:</span>
+        <span class="pe-val pe-plain">007</span>
+        <span class="pe-comment">ID + 序列号</span>
+      </div>
+      <div class="pe-row">
+        <span class="pe-key">M:</span>
+        <span class="pe-val pe-enc">JOUS XMKF</span>
+        <span class="pe-comment">OTP 密文</span>
+      </div>
+      <div class="pe-row">
+        <span class="pe-key">V:</span>
+        <span class="pe-val pe-plain">Q3R</span>
+        <span class="pe-comment">MAC 校验码</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- VS COMPARISON -->
+<section>
+  <div class="sec-tag">// 04 · COMPARISON</div>
+  <h2 class="sec-title">OTP vs 维吉尼亚</h2>
+  <p class="sec-lead">两种方法各有适用场景，选哪个取决于你有多少时间准备密钥。</p>
+
+  <div style="background:var(--surface);border:1px solid var(--border);border-radius:6px;overflow:hidden">
+    <table class="vs-table">
+      <thead>
+        <tr>
+          <th>对比项</th>
+          <th>OTP 一次性密码本</th>
+          <th>维吉尼亚密码</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>加密速度</td>
+          <td class="med">中等（数字加法）</td>
+          <td class="green">较快（熟练后）</td>
+        </tr>
+        <tr>
+          <td>安全性</td>
+          <td class="green">理论无敌</td>
+          <td class="med">很高（不能频率分析）</td>
+        </tr>
+        <tr>
+          <td>密钥长度</td>
+          <td class="bad">和消息一样长</td>
+          <td class="green">4个字母就够</td>
+        </tr>
+        <tr>
+          <td>密钥复用</td>
+          <td class="bad">绝对不能重复用</td>
+          <td class="green">可以多次使用</td>
+        </tr>
+        <tr>
+          <td>密钥准备</td>
+          <td class="bad">每次要提前写好一页随机数</td>
+          <td class="green">当面说一个词就行</td>
+        </tr>
+        <tr>
+          <td>适用场景</td>
+          <td class="blue">极重要消息，有时间提前准备</td>
+          <td class="blue">日常传纸条，快速灵活</td>
+        </tr>
+        <tr>
+          <td>历史使用</td>
+          <td>二战间谍、冷战热线</td>
+          <td>19世纪外交电报</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- KEY AGREEMENT -->
+<section>
+  <div class="sec-tag">// 05 · KEY AGREEMENT</div>
+  <h2 class="sec-title">密钥本怎么约定</h2>
+  <p class="sec-lead">OTP 最大的挑战是提前安全地把密钥传给对方。这是唯一需要当面完成的事。</p>
+
+  <div style="background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:20px">
+    <div class="key-steps">
+      <div class="ks">
+        <div class="ks-num">01</div>
+        <div class="ks-body">
+          <div class="ks-title">课前或课间，当面各写一页</div>
+          <div class="ks-text">两人都拿一张纸，随机写下10-20个字母（闭眼乱戳键盘的感觉），互相交换一份副本。</div>
+          <span class="ks-tag" style="background:var(--green-muted);color:var(--green)">这是唯一需要当面的步骤</span>
+        </div>
+      </div>
+      <div class="ks">
+        <div class="ks-num">02</div>
+        <div class="ks-body">
+          <div class="ks-title">密钥本编号，从第1行开始用</div>
+          <div class="ks-text">密钥本上的每一行编号对应 SEQ 序列号。第1张纸条用第1行，第2张用第2行，依次往下。</div>
+          <span class="ks-tag" style="background:var(--amber-muted);color:var(--amber)">SEQ=007 → 用密钥本第7行</span>
+        </div>
+      </div>
+      <div class="ks">
+        <div class="ks-num">03</div>
+        <div class="ks-body">
+          <div class="ks-title">用完立即划掉或撕掉</div>
+          <div class="ks-text">每行密钥用过之后立刻划掉，绝对不能重复使用。重复使用等于没有加密，可以被分析破解。</div>
+          <span class="ks-tag" style="background:var(--red-muted);color:var(--red)">重复使用 = 彻底失效</span>
+        </div>
+      </div>
+      <div class="ks">
+        <div class="ks-num">04</div>
+        <div class="ks-body">
+          <div class="ks-title">密钥本用完就约定下一本</div>
+          <div class="ks-text">快用完时提前再当面交换新的一页。也可以约定"密钥生成规则"，比如把某本书某页第一行字母当密钥。</div>
+          <span class="ks-tag" style="background:var(--blue-muted);color:var(--blue)">推荐：书本第N页，前M个字母</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div style="margin-top:1rem;background:var(--amber-muted);border:1px solid rgba(255,179,0,.2);border-radius:4px;padding:14px 16px;font-size:12px;color:var(--amber);font-family:var(--mono);letter-spacing:.5px;line-height:1.8">
+    ⚠ 密钥本本身就是秘密。如果有人得到密钥本，加密完全失效。把它藏好，不要放在明显的地方。
+  </div>
+</section>
+
+<footer>
+  <div style="margin-bottom:6px">
+    <a href="index.html">首页</a> ·
+    <a href="paper_note_protocol.html">纸条协议</a> ·
+    <a href="manual_cipher_comparison.html">维吉尼亚</a> ·
+    <a href="paper_note_threat_model.html">威胁模型</a>
+  </div>
+  <div>// OTP · 香农 1949 · 理论上无法破解</div>
+</footer>
+
+<script>
+// build letter tables
+const alpha = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+function buildTable(ids, start, end) {
+  const el = document.getElementById(ids);
+  if (!el) return;
+  for (let i = start; i < end; i++) {
+    const d = document.createElement('div');
+    d.className = 'letter-cell';
+    d.innerHTML = `<span class="lc-letter">${alpha[i]}</span><span class="lc-num">${i}</span>`;
+    el.appendChild(d);
+  }
+}
+buildTable('ltable-top', 0, 13);
+buildTable('ltable-bot', 13, 26);
+
+let mode = 'enc';
+
+function setMode(m, btn) {
+  mode = m;
+  document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById('msg-label').textContent = m === 'enc' ? '明文消息' : '密文消息';
+  document.getElementById('col-msg').textContent = m === 'enc' ? '明文' : '密文';
+  document.getElementById('col-result').textContent = m === 'enc' ? '密文' : '明文';
+  document.getElementById('col-sum').textContent = m === 'enc' ? '相加' : '相减';
+  document.getElementById('col-op').textContent = '操作';
+  document.getElementById('result-label').textContent = m === 'enc' ? '加密结果' : '解密结果';
+  document.getElementById('result-val').className = 'result-val ' + (m === 'enc' ? 'enc' : 'dec');
+  calc();
+}
+
+function calc() {
+  const msgRaw = document.getElementById('msg-input').value.toUpperCase().replace(/[^A-Z]/g, '');
+  const keyRaw = document.getElementById('key-input').value.toUpperCase().replace(/[^A-Z]/g, '');
+  const tbody = document.getElementById('proc-body');
+  const resultVal = document.getElementById('result-val');
+
+  if (!msgRaw || !keyRaw) {
+    tbody.innerHTML = '<tr><td colspan="9" style="color:var(--text3);font-size:11px;padding:16px 8px">// 输入消息和密钥查看计算过程</td></tr>';
+    resultVal.textContent = '—';
+    return;
+  }
+
+  const len = Math.min(msgRaw.length, keyRaw.length);
+  let resultStr = '';
+  let rows = '';
+
+  for (let i = 0; i < len; i++) {
+    const msgN = alpha.indexOf(msgRaw[i]);
+    const keyN = alpha.indexOf(keyRaw[i]);
+    let outN, sumStr, modStr;
+
+    if (mode === 'enc') {
+      const raw = msgN + keyN;
+      outN = raw % 26;
+      sumStr = `${msgN}+${keyN}=${raw}`;
+      modStr = raw >= 26 ? `${raw}-26=${outN}` : `${raw}`;
+    } else {
+      const raw = msgN - keyN;
+      outN = ((raw % 26) + 26) % 26;
+      sumStr = `${msgN}-${keyN}=${raw}`;
+      modStr = raw < 0 ? `${raw}+26=${outN}` : `${raw}`;
+    }
+
+    const outChar = alpha[outN];
+    resultStr += outChar;
+
+    rows += `<tr>
+      <td class="cell-num">${String(i+1).padStart(2,'0')}</td>
+      <td class="cell-plain">${msgRaw[i]}</td>
+      <td class="cell-num">${msgN}</td>
+      <td class="cell-op">${mode==='enc'?'+':'-'}</td>
+      <td class="cell-key">${keyRaw[i]}</td>
+      <td class="cell-num">${keyN}</td>
+      <td class="cell-sum">${sumStr}</td>
+      <td class="cell-mod">${modStr}</td>
+      <td class="cell-result">${outChar}</td>
+    </tr>`;
+  }
+
+  if (len < msgRaw.length) {
+    rows += `<tr><td colspan="9" style="color:var(--text3);font-size:11px;padding:8px">// 密钥长度不足，只处理前 ${len} 个字符</td></tr>`;
+  }
+
+  tbody.innerHTML = rows;
+  resultVal.textContent = resultStr || '—';
+}
+
+function copyResult() {
+  const v = document.getElementById('result-val').textContent;
+  if (v !== '—') navigator.clipboard.writeText(v).catch(()=>{});
+}
+</script>
+</body>
+</html>
